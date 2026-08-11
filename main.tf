@@ -52,7 +52,7 @@ resource "google_compute_instance" "default" {
   }
 
   lifecycle {
-    ignore_changes = [boot_disk,attached_disk, labels, tags]
+    ignore_changes = [boot_disk, attached_disk, labels, tags]
   }
 
 }
@@ -73,21 +73,21 @@ resource "google_compute_disk" "boot_disk" {
   type    = var.boot_disk_type
   image   = var.boot_disk_image
   zone    = var.zone
-    disk_encryption_key {
+  disk_encryption_key {
     kms_key_self_link = var.kms_key_self_link
   }
   depends_on = [google_project_iam_member.network_binding2]
 }
 
 resource "google_compute_disk" "additional_disk" {
-  
+
   project = var.project_id
   count   = var.additional_disk_needed ? 1 : 0
   name    = "${var.name}-addtnl"
   size    = var.disk_size
   type    = var.disk_type
   zone    = var.zone
-      disk_encryption_key {
+  disk_encryption_key {
     kms_key_self_link = var.kms_key_self_link
   }
 }
@@ -95,13 +95,13 @@ resource "google_compute_disk" "additional_disk" {
 resource "google_compute_attached_disk" "attachvmtoaddtnl" {
 
   disk     = google_compute_disk.additional_disk[0].id
-  instance = "${var.name}"
+  instance = var.name
   project  = var.project_id
   zone     = var.zone
   depends_on = [
-    google_compute_disk.additional_disk , google_compute_instance.default
+    google_compute_disk.additional_disk, google_compute_instance.default
   ]
-}   
+}
 resource "google_compute_resource_policy" "daily" {
   project = var.project_id
   name    = var.policy_name
@@ -135,10 +135,7 @@ data "google_project" "service_project" {
 # service agents that hold the same role. Mirrors the fix already shipped in
 # cloud-storage-bucket (google_project_iam_member.network_binding5).
 resource "google_project_iam_member" "network_binding2" {
-  for_each = toset([
-    "serviceAccount:service-${data.google_project.service_project.number}@compute-system.iam.gserviceaccount.com",
-  ])
   project = var.project_id
   role    = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
-  member  = each.value
+  member  = "serviceAccount:service-${data.google_project.service_project.number}@compute-system.iam.gserviceaccount.com"
 }
